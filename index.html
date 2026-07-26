@@ -141,10 +141,10 @@ select option{background:var(--sur2);}
 <div class="app">
 
 <header>
-  <div class="logo">Chrono<span>Work</span><small>CDI · Intérim · Congés · HS</small></div>
+  <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v4.9 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v5.0 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -2237,7 +2237,7 @@ function calcCagnotte(){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V4.9 — 15/07/2026
+//  Version : V5.0 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -3931,7 +3931,7 @@ function buildHSDetail(wkMap){
       // Total semaine
       html+=`<div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 8px;border-top:1px solid var(--brd);margin-bottom:8px;">
         <span style="color:var(--tx2);">Total semaine</span>
-        <span style="font-weight:600;">${hhmm(tot)}</span>
+        <span style="font-weight:600;">${hhmm(wE.reduce((a,e)=>a+(e.netWork!=null?e.netWork:Math.max(0,e.netMin-(e.travelMin||0))),0))}</span>
       </div>`;
 
       if(hs===0){
@@ -5014,17 +5014,17 @@ function exportHTML(){
 
     if(isWE){
       calRows+=`<tr class="row-we">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status" colspan="6" style="color:#999;font-style:italic;">Weekend</td>
       </tr>`;
     } else if(isSol&&!workIdx.has(cur)){
       calRows+=`<tr class="row-sol">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status" colspan="6">⚡ Solidarité</td>
       </tr>`;
     } else if(isFerieDay&&!workIdx.has(cur)){
       calRows+=`<tr class="row-ferie">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status" colspan="6">🔴 ${getFerieNom(cur)}</td>
       </tr>`;
       nbFerie++;
@@ -5032,7 +5032,7 @@ function exportHTML(){
       const e=workIdx.get(cur);
       const net=e.netWork!=null?e.netWork:Math.max(0,e.netMin-(e.travelMin||0));
       calRows+=`<tr class="row-work">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status">✅ TRAVAIL</td>
         <td class="col-time" style="color:#2e7d32;">${e.start}</td>
         <td class="col-time" style="color:#c62828;">${e.end}</td>
@@ -5047,7 +5047,7 @@ function exportHTML(){
       const lbl=ICONS[e.leaveType]||e.leaveType;
       const cls=e.leaveType==='cp'?'row-cp':e.leaveType==='repos'?'row-rc':'row-ferie';
       calRows+=`<tr class="${cls}">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status" colspan="6">${lbl}</td>
       </tr>`;
       if(e.leaveType==='cp') nbCP++;
@@ -5056,7 +5056,7 @@ function exportHTML(){
     } else {
       const cls=isVen?'row-ven':'row-empty';
       calRows+=`<tr class="${cls}">
-        <td class="col-date">${dowLabel} ${dStr(cur)}</td>
+        <td class="col-date">${dStr(cur)}</td>
         <td class="col-status" colspan="6" style="color:#bbb;">—</td>
       </tr>`;
     }
@@ -5241,7 +5241,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v4.9 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v5.0 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5264,7 +5264,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v4.9 · ${name} · ${periode}</span>
+    <span>ChronoWork v5.0 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>
@@ -5304,7 +5304,7 @@ function showMonthDetail(key, type){
   const iList=entries.filter(e=>e.type==='interim'&&e.date.startsWith(key)).sort((a,b)=>a.date.localeCompare(b.date));
 
   // Totaux CDI
-  const totTravW=wList.reduce((a,e)=>a+e.netMin,0);
+  const totTravW=wList.reduce((a,e)=>a+(e.netWork!=null?e.netWork:Math.max(0,e.netMin-(e.travelMin||0))),0);
   const totTrajW=wList.reduce((a,e)=>a+(e.travelMin||0),0);
   const wks={};
   wList.forEach(e=>{ const w=isoWeek(e.date); if(!wks[w])wks[w]=0; wks[w]+=e.netMin; });

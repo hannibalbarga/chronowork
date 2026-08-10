@@ -144,7 +144,7 @@ select option{background:var(--sur2);}
   <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v5.6 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v5.7 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -436,6 +436,8 @@ select option{background:var(--sur2);}
       <span id="cag-jours" style="color:var(--grn)"></span>
     </div>
   </div>
+
+  <div id="recap-cockpit"></div>
 
   <!-- ACCORDÉON DÉTAIL HS -->
   <div id="hs-bilan-panel" style="display:none;background:var(--sur);border:1px solid rgba(240,64,128,.3);border-top:none;border-radius:0 0 var(--r) var(--r);padding:14px;margin-bottom:14px;">
@@ -2248,7 +2250,7 @@ function calcCagnotte(maxDate){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V5.6 — 15/07/2026
+//  Version : V5.7 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -2972,6 +2974,43 @@ function updateSummary(){
   // Couleur de la cagnotte selon le solde
   const shEl=document.getElementById('s-sh');
   if(shEl) shEl.style.color=hsNMaj<=0?'var(--tx3)':hsNMaj<DAY7?'var(--acc)':'var(--red)';
+
+  // ── Cockpit "Cagnotte de récup" (Bilan uniquement, JAMAIS exporté) — étape A : HC + CP ──
+  // Compteurs SÉPARÉS, jamais fusionnés. Pris = passés uniquement (date <= aujourd'hui, règle "ne pas anticiper").
+  const _todayCk=new Date().toISOString().slice(0,10);
+  const hcConstCk=cag.hsMajBrut;
+  const hcPrisCk=lList.filter(e=>e.leaveType==='repos'&&e.date<=_todayCk).length*DAY7;
+  const hcResteCk=Math.max(0,hcConstCk-hcPrisCk);
+  const cpConstCk=calcCPAcquis();
+  const cpPrisCk=lList.filter(e=>e.leaveType==='cp'&&e.date<=_todayCk).length;
+  const cpResteCk=Math.max(0,cpConstCk-cpPrisCk);
+  const cockEl=document.getElementById('recap-cockpit');
+  if(cockEl) cockEl.innerHTML=`<div style="background:var(--sur);border-radius:var(--r);padding:14px;margin-bottom:14px;">
+    <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:13px;margin-bottom:10px;">🎯 Cagnotte de récup <span style="font-size:9px;color:var(--tx3);font-weight:400;">— interne, non exporté</span></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="color:var(--tx3);font-size:10px;text-transform:uppercase;">
+        <th style="text-align:left;padding:4px 6px;">Poste</th>
+        <th style="text-align:center;padding:4px 6px;">Constitué</th>
+        <th style="text-align:center;padding:4px 6px;">Pris</th>
+        <th style="text-align:center;padding:4px 6px;">Reste</th>
+      </tr></thead>
+      <tbody>
+        <tr style="border-top:1px solid rgba(128,128,128,.2);">
+          <td style="padding:6px;color:var(--red);font-weight:600;">① HC (heures supp.)</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;">${hhmm(hcConstCk)}</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;color:var(--tx3);">${hcPrisCk>0?'−'+hhmm(hcPrisCk):hhmm(hcPrisCk)}</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;font-weight:700;color:var(--red);">${hhmm(hcResteCk)}</td>
+        </tr>
+        <tr style="border-top:1px solid rgba(128,128,128,.2);">
+          <td style="padding:6px;color:var(--pur);font-weight:600;">② Congés payés (CP)</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;">${cpConstCk} j</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;color:var(--tx3);">${cpPrisCk>0?'−'+cpPrisCk+' j':'0 j'}</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;font-weight:700;color:var(--pur);">${cpResteCk} j</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="font-size:9px;color:var(--tx3);margin-top:8px;">HC en heures majorées (25/50) · CP en jours · jamais fusionnés · pris = passés uniquement. ③ Fériés récup : étape B.</div>
+  </div>`;
 
   // Bouton conversion repos
   const convWrap=document.getElementById('conv-repos-wrap');
@@ -5164,15 +5203,11 @@ function exportHTML(){
   });
   const totalTrajetR=Object.values(trajetSites).reduce((a,v)=>a+v.total,0);
 
-  // ── HC / Repos compensateur (V4) borné au mois choisi ──
-  // Constitué = HS majorées V4 cumulées jusqu'à la FIN de la période (mois inclus)
-  // Pris = repos PASSÉS et dans la période (date <= min(fin de période, aujourd'hui)) — règle 1a
-  const cagHC=calcCagnotte(to);
-  const _todayHC=new Date().toISOString().slice(0,10);
-  const _cutoffPris=(to<_todayHC)?to:_todayHC;
-  const hcConstitue=cagHC.hsMajBrut;
-  const hcPris=entries.filter(e=>e.type==='leave'&&e.leaveType==='repos'&&e.date<=_cutoffPris).length*DAY7;
-  const hcReste=Math.max(0,hcConstitue-hcPris);
+  // ── Consommé sur la période (PRIS uniquement — aucun solde/reste sur l'export DRH) ──
+  const _inP=e=>e.date>=from&&e.date<=to;
+  const hcPrisH=entries.filter(e=>e.type==='leave'&&e.leaveType==='repos'&&_inP(e)).length*DAY7;
+  const cpPrisJ=entries.filter(e=>e.type==='leave'&&e.leaveType==='cp'&&_inP(e)).length;
+  const ferPrisJ=entries.filter(e=>e.type==='leave'&&e.leaveType==='ferie_report'&&_inP(e)).length;
 
   // HTML récapitulatif
   let recapHTML=`<div class="section-title">📊 Récapitulatif du mois</div>
@@ -5224,16 +5259,13 @@ function exportHTML(){
 
     <table style="width:100%;border-collapse:collapse;margin-bottom:16px;">
       <thead><tr style="background:#f5f5f5;">
-        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#555;text-transform:uppercase;">Repos compensateur (HC)</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#555;text-transform:uppercase;">Consommé sur la période</th>
         <th style="padding:7px 10px;text-align:center;font-size:11px;color:#555;">Pris</th>
-        <th style="padding:7px 10px;text-align:center;font-size:11px;color:#555;">Reste</th>
       </tr></thead>
       <tbody>
-        <tr style="background:#f5f3ff;">
-          <td style="padding:7px 10px;color:#5e35b1;font-weight:600;">Solde repos compensateur</td>
-          <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;color:#c62828;">${hcPris>0?'−'+hhmm(hcPris):hhmm(hcPris)}</td>
-          <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;color:#2e7d32;">${hhmm(hcReste)}</td>
-        </tr>
+        <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 10px;">Repos compensateur (HC)</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${hhmm(hcPrisH)}</td></tr>
+        <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 10px;">Congés payés (CP)</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${cpPrisJ} j</td></tr>
+        <tr><td style="padding:7px 10px;">Récupération férié</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${ferPrisJ} j</td></tr>
       </tbody>
     </table>
   </div>`;
@@ -5289,7 +5321,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v5.6 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v5.7 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5312,7 +5344,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v5.6 · ${name} · ${periode}</span>
+    <span>ChronoWork v5.7 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>

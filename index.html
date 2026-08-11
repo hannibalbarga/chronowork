@@ -144,7 +144,7 @@ select option{background:var(--sur2);}
   <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v5.7 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.0 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -350,7 +350,7 @@ select option{background:var(--sur2);}
       <label>Type
         <select id="l-type" onchange="previewLeave()">
           <option value="ferie">🎉 Jour férié (7h)</option>
-          <option value="ferie_report">🔄 Récupération férié WE</option>
+          <option value="ferie_report">🔄 Récupération férié</option>
           <option value="cp">Congé payé (CP)</option>
           <option value="repos">Repos compensateur</option>
           <option value="maladie">Arrêt maladie</option>
@@ -707,6 +707,14 @@ select option{background:var(--sur2);}
       </div>
     </div>
 
+    <!-- Frais professionnels déclarés (saisie manuelle) -->
+    <div class="card">
+      <label style="font-size:11px;color:rgba(255,255,255,.9);display:block;">💶 Frais professionnels déclarés ce mois (€)
+        <input type="number" id="frais-declare-input" step="0.01" min="0" placeholder="0.00" onchange="saveFraisDeclare()" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-family:'DM Mono',monospace;box-sizing:border-box;">
+      </label>
+      <div style="font-size:9px;color:rgba(255,255,255,.6);margin-top:6px;">Ce que tu déclares avant le 12 → payé sur la fiche du même mois. Comparé automatiquement ci-dessous.</div>
+    </div>
+
     <!-- Réconciliation -->
     <div class="card" id="paie-reconciliation-card" style="display:none;">
       <div id="paie-reconciliation"></div>
@@ -851,7 +859,7 @@ const KM_BAREME = {3:0.529, 4:0.606, 5:0.636, 6:0.665, 7:0.697};
 
 const LEAVE_LBL = {
   ferie:'Jour férié',
-  ferie_report:'Récup. férié WE',
+  ferie_report:'Récup. férié',
   cp:'Congé payé',
   repos:'Repos compensateur',
   maladie:'Arrêt maladie',
@@ -2250,7 +2258,7 @@ function calcCagnotte(maxDate){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V5.7 — 15/07/2026
+//  Version : V6.0 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -2564,6 +2572,16 @@ function setReconSource(key, source, value){
 }
 
 // Rendu de la réconciliation
+function saveFraisDeclare(){
+  const v=parseFloat(document.getElementById('frais-declare-input').value);
+  const titre=document.getElementById('paie-titre').textContent;
+  const paie=paieHistory.find(p=>titre.includes(p.periode));
+  if(!paie) return;
+  paie.frais_declare=isNaN(v)?null:v;
+  savePaieHistory();
+  displayPaie(paie);
+}
+
 function renderReconciliation(paie){
   const card=document.getElementById('paie-reconciliation-card');
   const el=document.getElementById('paie-reconciliation');
@@ -2766,6 +2784,7 @@ function displayPaie(paie){
   document.getElementById('paie-impots-cumul').textContent='Cumul annuel : '+(paie.cumul_impots||0).toFixed(2)+' €';
   document.getElementById('paie-frais').textContent=(paie.frais_pro||0)>0?(paie.frais_pro).toFixed(2)+' €':'Aucun';
   document.getElementById('paie-resto').textContent=(paie.titres_resto||0)>0?paie.titres_resto+' titres-restaurant':'';
+  const fdi=document.getElementById('frais-declare-input'); if(fdi) fdi.value=(paie.frais_declare!=null?paie.frais_declare:'');
   const hsTotal=(paie.heures_supp_25||0)+(paie.heures_supp_50||0);
   document.getElementById('paie-heures-sub').textContent=hsTotal>0?'HS +25%: '+(paie.heures_supp_25||0)+'h · HS +50%: '+(paie.heures_supp_50||0)+'h':'Pas de HS déclarées';
   renderComparaison(paie);
@@ -2785,12 +2804,16 @@ function renderComparaison(paie){
   let hs25=0,hs50=0;
   Object.values(wkMap).forEach(t=>{ hs25+=Math.max(0,Math.min(t,W43)-W35); hs50+=Math.max(0,t-W43); });
   const paieResto=paie.titres_resto||0;
-  const restoOk=paieResto===joursCW||paieResto===0;
+  // Titres-resto = jours travaillés du mois M-1 (règle : fiche mois N → jours mois N-1)
+  const ymM1=anneeHS+'-'+String(moisHS).padStart(2,'0');
+  const joursCW_M1=entries.filter(e=>e.type==='work'&&e.date.startsWith(ymM1)&&!isJourSolidarite(e.date)).length;
+  const restoOk=paieResto===joursCW_M1||paieResto===0;
   const hsPaieDecl=(paie.heures_supp_25||0)+(paie.heures_supp_50||0);
   const rows=[
     {label:'Heures travaillées',fiche:(paie.heures_mensuel||0)+'h',cw:heuresCW.toFixed(2)+'h',ok:Math.abs((paie.heures_mensuel||0)-heuresCW)<0.5},
-    {label:'Titres-restaurant',fiche:paieResto>0?paieResto+' titres':'non déclarés',cw:joursCW+' jours CDI',ok:restoOk},
+    {label:'Titres-restaurant (= jours M-1)',fiche:paieResto>0?paieResto+' titres':'non déclarés',cw:joursCW_M1+' j CDI ('+moisLabel+')',ok:restoOk},
     {label:'CP acquis ce mois',fiche:(paie.cp_acquis_mois||0)+' j',cw:'2.08 j',ok:Math.abs((paie.cp_acquis_mois||0)-2.08)<0.2},
+    (function(){const fF=paie.frais_pro||0,fD=paie.frais_declare,diff=(fD!=null)?(fF-fD):0;return {label:'Frais pro (payé vs déclaré)',fiche:fF.toFixed(2)+' €',cw:(fD==null?'— à saisir':fD.toFixed(2)+' €'+(Math.abs(diff)>=0.5?' (écart '+(diff>0?'+':'')+diff.toFixed(2)+'€)':'')),ok:(fD==null)||Math.abs(diff)<0.5};})(),
   ];
   let html='<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="color:rgba(255,255,255,.75);font-size:9px;text-transform:uppercase;"><th style="text-align:left;padding:4px 6px;">Élément</th><th style="padding:4px 6px;">Fiche</th><th style="padding:4px 6px;">ChronoWork</th><th style="padding:4px 6px;">OK?</th></tr></thead><tbody>';
   rows.forEach(r=>{ html+=`<tr style="border-top:1px solid var(--brd);"><td style="padding:6px;">${r.label}</td><td style="padding:6px;text-align:center;font-family:'DM Mono',monospace;">${r.fiche}</td><td style="padding:6px;text-align:center;font-family:'DM Mono',monospace;">${r.cw}</td><td style="padding:6px;text-align:center;">${r.ok?'<span style="color:var(--grn)">✅</span>':'<span style="color:var(--red)">⚠️</span>'}</td></tr>`; });
@@ -2895,6 +2918,26 @@ function clearPaieHistory(){
   toast('Historique effacé');
 }
 
+function feriesRecupQualif(maxDate){
+  // ③ Fériés récupérables : tombant vendredi/samedi/dimanche, PASSÉS,
+  // sur une semaine réellement travaillée (>=1 jour CDI) → ne pas anticiper, exclut les semaines de CP/vacances
+  const lim=maxDate||new Date().toISOString().slice(0,10);
+  const NOMS={'01-01':"Jour de l'An",'05-01':'1er mai','05-08':'8 mai','07-14':'14 juillet','08-15':'15 août','11-01':'Toussaint','11-11':'11 nov.','12-25':'Noël'};
+  const wkTrav=new Set(entries.filter(e=>e.type==='work').map(e=>isoWeek(e.date)));
+  const years=new Set(entries.filter(e=>e.type==='work').map(e=>e.date.slice(0,4)));
+  const res=[];
+  years.forEach(y=>{
+    [...feries(parseInt(y))].forEach(d=>{
+      if(d>lim) return;                          // pas passé → on n'anticipe pas
+      const dow=new Date(d+'T12:00').getDay();    // 5=ven, 6=sam, 0=dim
+      if(dow!==5&&dow!==6&&dow!==0) return;        // seulement jours de repos habituels
+      if(!wkTrav.has(isoWeek(d))) return;          // semaine non travaillée → ne compte pas
+      res.push({date:d, nom:NOMS[d.slice(5)]||('Férié '+d.slice(5))});
+    });
+  });
+  return res.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
 function updateSummary(){
   const wC=calcOT(entries.filter(e=>e.type==='work'));
   const iC=calcOT(entries.filter(e=>e.type==='interim'));
@@ -2984,6 +3027,11 @@ function updateSummary(){
   const cpConstCk=calcCPAcquis();
   const cpPrisCk=lList.filter(e=>e.leaveType==='cp'&&e.date<=_todayCk).length;
   const cpResteCk=Math.max(0,cpConstCk-cpPrisCk);
+  const ferQualif=feriesRecupQualif();
+  const ferConstCk=ferQualif.length;
+  const ferPrisCk=lList.filter(e=>e.leaveType==='ferie_report'&&e.date<=_todayCk).length;
+  const ferResteCk=Math.max(0,ferConstCk-ferPrisCk);
+  const ferListe=ferQualif.map(f=>f.nom).join(', ');
   const cockEl=document.getElementById('recap-cockpit');
   if(cockEl) cockEl.innerHTML=`<div style="background:var(--sur);border-radius:var(--r);padding:14px;margin-bottom:14px;">
     <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:13px;margin-bottom:10px;">🎯 Cagnotte de récup <span style="font-size:9px;color:var(--tx3);font-weight:400;">— interne, non exporté</span></div>
@@ -3007,9 +3055,15 @@ function updateSummary(){
           <td style="text-align:center;padding:6px;font-family:monospace;color:var(--tx3);">${cpPrisCk>0?'−'+cpPrisCk+' j':'0 j'}</td>
           <td style="text-align:center;padding:6px;font-family:monospace;font-weight:700;color:var(--pur);">${cpResteCk} j</td>
         </tr>
+        <tr style="border-top:1px solid rgba(128,128,128,.2);">
+          <td style="padding:6px;color:var(--acc);font-weight:600;">③ Fériés récup${ferListe?` <span style="font-size:9px;color:var(--tx3);font-weight:400;">(${ferListe})</span>`:''}</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;">${ferConstCk} j</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;color:var(--tx3);">${ferPrisCk>0?'−'+ferPrisCk+' j':'0 j'}</td>
+          <td style="text-align:center;padding:6px;font-family:monospace;font-weight:700;color:var(--acc);">${ferResteCk} j</td>
+        </tr>
       </tbody>
     </table>
-    <div style="font-size:9px;color:var(--tx3);margin-top:8px;">HC en heures majorées (25/50) · CP en jours · jamais fusionnés · pris = passés uniquement. ③ Fériés récup : étape B.</div>
+    <div style="font-size:9px;color:var(--tx3);margin-top:8px;">HC en heures majorées (25/50) · CP et fériés en jours · jamais fusionnés · pris = passés uniquement. ③ = fériés ven/sam/dim sur semaine travaillée.</div>
   </div>`;
 
   // Bouton conversion repos
@@ -5321,7 +5375,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v5.7 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.0 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5344,7 +5398,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v5.7 · ${name} · ${periode}</span>
+    <span>ChronoWork v6.0 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>

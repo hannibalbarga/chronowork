@@ -144,7 +144,7 @@ select option{background:var(--sur2);}
   <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.2 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.3 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -212,8 +212,25 @@ select option{background:var(--sur2);}
     <button class="btn bw" onclick="addWork()">＋ Ajouter la journée</button>
   </div>
   <!-- Filtre mois CDI -->
-  <div style="display:flex;justify-content:space-between;align-items:center;padding:0 2px;margin-bottom:8px;">
-    <span style="font-size:11px;color:var(--tx2);" id="w-filter-label">📅 Mois en cours</span>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 2px;margin-bottom:8px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span style="font-size:11px;color:var(--tx2);" id="w-filter-label">📅 Mois en cours</span>
+      <select id="w-month-select" onchange="setWorkMonth(this.value)" style="font-size:10px;padding:3px 6px;border-radius:6px;background:var(--sur);color:inherit;border:1px solid rgba(128,128,128,.3);">
+        <option value="">— Mois —</option>
+        <option value="2026-01">Janvier</option>
+        <option value="2026-02">Février</option>
+        <option value="2026-03">Mars</option>
+        <option value="2026-04">Avril</option>
+        <option value="2026-05">Mai</option>
+        <option value="2026-06">Juin</option>
+        <option value="2026-07">Juillet</option>
+        <option value="2026-08">Août</option>
+        <option value="2026-09">Septembre</option>
+        <option value="2026-10">Octobre</option>
+        <option value="2026-11">Novembre</option>
+        <option value="2026-12">Décembre</option>
+      </select>
+    </div>
     <button class="btn bg" id="w-toggle-all" onclick="toggleWorkAll()" style="font-size:10px;padding:4px 12px;">Voir tout l'historique</button>
   </div>
   <div class="tbl">
@@ -1655,6 +1672,7 @@ function del(id){
 function renderAll(){ renderWork(); renderInterim(); renderLeave(); }
 
 let showAllWork=false, showAllInterim=false;
+let filterMonthWork=null;
 
 function showSuggestionsDetail(){
   const panel=document.getElementById('suggestions-panel');
@@ -1897,10 +1915,22 @@ function showCPDetail(){
 
 function toggleWorkAll(){
   showAllWork=!showAllWork;
+  filterMonthWork=null;
+  const ms=document.getElementById('w-month-select'); if(ms) ms.value='';
   const btn=document.getElementById('w-toggle-all');
   const lbl=document.getElementById('w-filter-label');
   if(btn) btn.textContent=showAllWork?'Mois en cours seulement':'Voir tout l\'historique';
   if(lbl) lbl.textContent=showAllWork?'📋 Tout l\'historique':'📅 Mois en cours';
+  renderWork();
+}
+
+function setWorkMonth(ym){
+  filterMonthWork=ym||null;
+  const lbl=document.getElementById('w-filter-label');
+  if(lbl){
+    if(ym){ const mn=['','Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']; lbl.textContent='📅 '+mn[parseInt(ym.slice(5))]+' '+ym.slice(0,4); }
+    else lbl.textContent=showAllWork?'📋 Tout l\'historique':'📅 Mois en cours';
+  }
   renderWork();
 }
 
@@ -1918,7 +1948,7 @@ function renderWork(){
   const em=document.getElementById('w-empty');
   const curMonth=new Date().toISOString().substring(0,7);
   const all=entries.filter(e=>e.type==='work').sort((a,b)=>a.date.localeCompare(b.date));
-  const list=showAllWork?all:all.filter(e=>e.date.startsWith(curMonth));
+  const list=filterMonthWork?all.filter(e=>e.date.startsWith(filterMonthWork)):(showAllWork?all:all.filter(e=>e.date.startsWith(curMonth)));
   if(!list.length){
     tb.innerHTML='';
     em.style.display='block';
@@ -2264,7 +2294,7 @@ function calcCagnotte(maxDate){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V6.2 — 15/07/2026
+//  Version : V6.3 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -5381,7 +5411,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.2 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.3 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5404,7 +5434,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v6.2 · ${name} · ${periode}</span>
+    <span>ChronoWork v6.3 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>

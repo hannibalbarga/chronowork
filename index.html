@@ -144,7 +144,7 @@ select option{background:var(--sur2);}
   <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.3 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.4 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -2294,7 +2294,7 @@ function calcCagnotte(maxDate){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V6.3 — 15/07/2026
+//  Version : V6.4 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -5299,6 +5299,31 @@ function exportHTML(){
   const cpPrisJ=entries.filter(e=>e.type==='leave'&&e.leaveType==='cp'&&_inP(e)).length;
   const ferPrisJ=entries.filter(e=>e.type==='leave'&&e.leaveType==='ferie_report'&&_inP(e)).length;
 
+  // ── Déficit hebdo : semaine travaillée sous 35h NON couverte par congé = consommation HC ──
+  // Semaine rattachée au mois de son jeudi (comptée une fois) · semaine terminée uniquement · congé = 7h/jour · déduit des HS majorées (heures brutes)
+  const _todayDef=new Date().toISOString().slice(0,10);
+  const wkFull={};
+  entries.forEach(e=>{
+    const isLeaveCov=e.type==='leave'&&(e.leaveType==='repos'||e.leaveType==='cp'||e.leaveType==='ferie_report');
+    if(e.type!=='work'&&!isLeaveCov) return;
+    const wk=isoWeek(e.date);
+    if(!wkFull[wk]){ const dt=new Date(e.date+'T12:00'); const mon=new Date(dt); mon.setDate(dt.getDate()-((dt.getDay()+6)%7)); wkFull[wk]={worked:0,leave:0,mon}; }
+    if(e.type==='work') wkFull[wk].worked+=netTrav(e); else wkFull[wk].leave+=DAY7;
+  });
+  const deficits=[];
+  Object.entries(wkFull).forEach(([wk,d])=>{
+    if(d.worked<=0) return;                                 // travaillé au moins un jour
+    const thu=new Date(d.mon); thu.setDate(d.mon.getDate()+3); const thuStr=thu.toISOString().slice(0,10);
+    const sun=new Date(d.mon); sun.setDate(d.mon.getDate()+6); const sunStr=sun.toISOString().slice(0,10);
+    if(thuStr<from||thuStr>to) return;                      // semaine rattachée au mois (jeudi)
+    if(sunStr>=_todayDef) return;                           // semaine terminée uniquement
+    const def=Math.max(0,W35-d.worked-d.leave);
+    if(def>0) deficits.push({wk:(wk.split('-W')[1]||wk), def});
+  });
+  deficits.sort((a,b)=>a.wk.localeCompare(b.wk));
+  const totalDeficit=deficits.reduce((a,x)=>a+x.def,0);
+  const totalHSmajNet=Math.max(0,(hsT1+hsT1maj+hsT2+hsT2maj)-totalDeficit);
+
   // HTML récapitulatif
   let recapHTML=`<div class="section-title">📊 Récapitulatif du mois</div>
   <div style="padding:16px 20px;">
@@ -5309,7 +5334,7 @@ function exportHTML(){
       </div>
       <div style="background:#e3f2fd;border-radius:8px;padding:12px;text-align:center;">
         <div style="font-size:10px;color:#555;text-transform:uppercase;margin-bottom:4px;">HS majorées</div>
-        <div style="font-size:24px;font-weight:800;color:#1565c0;">${hhmm(hsT1+hsT1maj+hsT2+hsT2maj)}</div>
+        <div style="font-size:24px;font-weight:800;color:#1565c0;">${hhmm(totalHSmajNet)}</div>
       </div>
       <div style="background:#fff8e1;border-radius:8px;padding:12px;text-align:center;">
         <div style="font-size:10px;color:#555;text-transform:uppercase;margin-bottom:4px;">Déplacements</div>
@@ -5339,10 +5364,15 @@ function exportHTML(){
           <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:600;color:#e65100;">${hhmm(hsT2)}</td>
           <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;color:#e65100;">→ ${hhmm(hsT2+hsT2maj)}</td>
         </tr>`:''}
+        ${totalDeficit>0?`<tr style="border-bottom:1px solid #eee;background:#fde8e8;">
+          <td style="padding:7px 10px;color:#c62828;">− HC (semaines sous 35h)</td>
+          <td style="padding:7px 10px;text-align:center;color:#999;">—</td>
+          <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;color:#c62828;">−${hhmm(totalDeficit)}</td>
+        </tr>`:''}
         <tr style="background:#e8f5e9;font-weight:700;border-top:2px solid #c8e6c9;">
           <td style="padding:7px 10px;">Total HS majorées</td>
           <td style="padding:7px 10px;text-align:center;font-family:monospace;">${hhmm(hsT1+hsT2)}</td>
-          <td style="padding:7px 10px;text-align:center;font-family:monospace;color:#2e7d32;">→ ${hhmm(hsT1+hsT1maj+hsT2+hsT2maj)}</td>
+          <td style="padding:7px 10px;text-align:center;font-family:monospace;color:#2e7d32;">→ ${hhmm(totalHSmajNet)}</td>
         </tr>
       </tbody>
     </table>
@@ -5356,6 +5386,7 @@ function exportHTML(){
         <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 10px;">Repos compensateur (HC)</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${hhmm(hcPrisH)}</td></tr>
         <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 10px;">Congés payés (CP)</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${cpPrisJ} j</td></tr>
         <tr><td style="padding:7px 10px;">Récupération férié</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;">${ferPrisJ} j</td></tr>
+        ${deficits.map(x=>`<tr style="border-top:1px solid #eee;"><td style="padding:7px 10px;color:#c62828;">HC — semaine sous 35h (S${x.wk})</td><td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:700;color:#c62828;">−${hhmm(x.def)}</td></tr>`).join('')}
       </tbody>
     </table>
   </div>`;
@@ -5411,7 +5442,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.3 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.4 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5434,7 +5465,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v6.3 · ${name} · ${periode}</span>
+    <span>ChronoWork v6.4 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>

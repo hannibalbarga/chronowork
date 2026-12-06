@@ -144,7 +144,7 @@ select option{background:var(--sur2);}
   <div class="logo">Chrono<span>Work</span><small>Résonance Imagerie</small></div>
   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
     <div class="wkbadge"><strong id="wk-label">—</strong>Semaine en cours</div>
-    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.4 — 15/07/2026</div>
+    <div style="font-size:8px;color:var(--tx3);text-align:right;">v6.5 — 15/07/2026</div>
     <div id="sync-status" style="font-size:9px;color:var(--tx3);">⏳ Connexion…</div>
     <button id="sync-retry-btn" onclick="retrySyncNow()" style="display:none;font-size:9px;background:rgba(240,192,64,.15);border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:2px 6px;cursor:pointer;margin-top:2px;">🔄 Reconnecter</button>
   </div>
@@ -2294,7 +2294,7 @@ function calcCagnotte(maxDate){
 // ════════════════════════════════════════════
 //  STATUT CYCLE DE VIE DES SAISIES
 //  prévu → à_vérifier → validé / écart
-//  Version : V6.4 — 15/07/2026
+//  Version : V6.5 — 15/07/2026
 // ════════════════════════════════════════════
 
 // Statuts possibles
@@ -5300,9 +5300,10 @@ function exportHTML(){
   const ferPrisJ=entries.filter(e=>e.type==='leave'&&e.leaveType==='ferie_report'&&_inP(e)).length;
 
   // ── Déficit hebdo : semaine travaillée sous 35h NON couverte par congé = consommation HC ──
-  // Semaine rattachée au mois de son jeudi (comptée une fois) · semaine terminée uniquement · congé = 7h/jour · déduit des HS majorées (heures brutes)
+  // Semaine rattachée au mois de son jeudi (comptée une fois) · semaine terminée · congé ET férié chômé (lun-jeu) = 7h/jour de couverture · déduit des HS majorées (heures brutes)
   const _todayDef=new Date().toISOString().slice(0,10);
   const wkFull={};
+  const workDatesSet=new Set(entries.filter(e=>e.type==='work').map(e=>e.date));
   entries.forEach(e=>{
     const isLeaveCov=e.type==='leave'&&(e.leaveType==='repos'||e.leaveType==='cp'||e.leaveType==='ferie_report');
     if(e.type!=='work'&&!isLeaveCov) return;
@@ -5317,7 +5318,10 @@ function exportHTML(){
     const sun=new Date(d.mon); sun.setDate(d.mon.getDate()+6); const sunStr=sun.toISOString().slice(0,10);
     if(thuStr<from||thuStr>to) return;                      // semaine rattachée au mois (jeudi)
     if(sunStr>=_todayDef) return;                           // semaine terminée uniquement
-    const def=Math.max(0,W35-d.worked-d.leave);
+    // Férié chômé sur un jour normalement travaillé (lun→jeu, non travaillé) = 7h de couverture
+    let ferieCov=0;
+    for(let i=0;i<7;i++){ const dd=new Date(d.mon); dd.setDate(d.mon.getDate()+i); const ds=dd.toISOString().slice(0,10); const dw=dd.getDay(); if(dw>=1&&dw<=4&&isFerie(ds)&&!workDatesSet.has(ds)) ferieCov+=DAY7; }
+    const def=Math.max(0,W35-d.worked-d.leave-ferieCov);
     if(def>0) deficits.push({wk:(wk.split('-W')[1]||wk), def});
   });
   deficits.sort((a,b)=>a.wk.localeCompare(b.wk));
@@ -5442,7 +5446,7 @@ table{width:100%;border-collapse:collapse;}
 </style></head><body>
 <div class="page">
   <div class="header">
-    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.4 — Récapitulatif des heures</div></div>
+    <div><h1>Chrono<span>Work</span></h1><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:2px;">v6.5 — Récapitulatif des heures</div></div>
     <div class="header-right"><strong>${name}</strong>${periode}<br>${date}</div>
   </div>
   <button class="btn-print" onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button>
@@ -5465,7 +5469,7 @@ table{width:100%;border-collapse:collapse;}
     <div class="sig">Signature salarié<br><br><br>___________________________</div>
   </div>
   <div class="footer">
-    <span>ChronoWork v6.4 · ${name} · ${periode}</span>
+    <span>ChronoWork v6.5 · ${name} · ${periode}</span>
     <span>Généré le ${date}</span>
   </div>
 </div>
